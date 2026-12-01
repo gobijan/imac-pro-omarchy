@@ -176,5 +176,33 @@ if read -r before _ < "$gpes/gpe_all" 2>/dev/null; then
     fi
 fi
 
+section "Backgrounds"
+backgrounds=$HOME/.config/omarchy/backgrounds
+if [[ $(systemctl --user is-active shared-backgrounds.path 2>/dev/null) == active && -f $HOME/.config/omarchy/hooks/theme-set.d/20-shared-backgrounds ]]; then
+    ok "shared backgrounds are linked into new themes and follow changes to $backgrounds/_shared"
+    shared_count=0 theme_count=0 missing=0
+    for theme in "${OMARCHY_PATH:-/usr/share/omarchy}"/themes/*/ "$HOME"/.config/omarchy/themes/*/; do
+        [[ -d $theme ]] || continue
+        theme=${theme%/}
+        theme=${theme##*/}
+        theme_count=$((theme_count + 1))
+        shared_count=0
+        for file in "$backgrounds"/_shared/*; do
+            [[ -f $file && ${file,,} =~ \.(jpe?g|png|gif|bmp|webp|mp4|m4v|mov|webm|mkv|avi)$ ]] || continue
+            shared_count=$((shared_count + 1))
+            [[ $file -ef $backgrounds/$theme/${file##*/} ]] || missing=$((missing + 1))
+        done
+    done
+    if (( shared_count == 0 )); then
+        meh "no backgrounds in $backgrounds/_shared yet"
+    elif (( missing == 0 )); then
+        ok "all $shared_count shared backgrounds are in all $theme_count themes"
+    else
+        meh "$missing shared backgrounds missing from theme folders (journalctl --user -u shared-backgrounds.service)"
+    fi
+else
+    meh "backgrounds in $backgrounds/_shared are not linked into every theme (./install.sh backgrounds)"
+fi
+
 printf '\n%d ok, %d warnings, %d failed\n' "$passed" "$warned" "$failed"
 (( failed == 0 ))

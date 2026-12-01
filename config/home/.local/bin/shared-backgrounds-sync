@@ -1,0 +1,114 @@
+#!/bin/bash
+
+# Makes the backgrounds in ~/.config/omarchy/backgrounds/_shared available in
+# every Omarchy theme.
+#
+# Omarchy reads user backgrounds only from backgrounds/<theme>/, so each shared
+# file is hard-linked into a folder there for every theme, stock or user. A
+# link takes no extra space, and an edit to one is an edit to all.
+#
+# Runs from shared-backgrounds.path when the shared folder or the user themes
+# change, and from the theme-set hook, which also catches a stock theme that
+# arrived with an update.
+#
+# Hard links, not symlinks: omarchy-theme-bg-set resolves a symlink before it
+# records the current background, omarchy-theme-bg-next then no longer finds
+# that background in the theme's list, and cycling sticks on the first shared
+# image.
+
+set -u
+shopt -s nullglob
+
+BACKGROUNDS="$HOME/.config/omarchy/backgrounds"
+SHARED="$BACKGROUNDS/_shared"
+USER_THEMES="$HOME/.config/omarchy/themes"
+# What the last pass linked, as inode<TAB>name. A background later removed from
+# the shared folder, or replaced there, is taken back out of the themes by its
+# inode, so a file this script did not put there is never deleted.
+MANIFEST="$HOME/.local/state/shared-backgrounds/manifest"
+
+status=0
+
+# Names and inodes of what a pass works from. systemd drops the changes made
+# while a pass runs, so a pass that ends on a different answer than it started
+# with runs again.
+watched_state() {
+  find "$SHARED" "$USER_THEMES" -mindepth 1 -maxdepth 1 -printf '%i %p\n' 2>/dev/null | sort
+}
+
+sync_once() {
+  local theme file name extension dir link inode
+  local -A shared=() previous=()
+
+  for theme in "${OMARCHY_PATH:-/usr/share/omarchy}"/themes/*/ "$USER_THEMES"/*/; do
+    theme=${theme%/}
+    theme=${theme##*/}
+    [[ $theme == "${SHARED##*/}" ]] || mkdir -p "$BACKGROUNDS/$theme"
+  done
+
+  for file in "$SHARED"/*; do
+    name=${file##*/}
+    extension=${name##*.}
+    # The media Omarchy's own background commands list.
+    case ${extension,,} in
+      jpg | jpeg | png | gif | bmp | webp | mp4 | m4v | mov | webm | mkv | avi) ;;
+      *) continue ;;
+    esac
+    [[ -f $file && $name != *[$'\t\n']* ]] || continue
+    inode=$(stat -Lc '%i' "$file" 2>/dev/null) && shared[$name]=$inode
+  done
+
+  if [[ -f $MANIFEST ]]; then
+    while IFS=$'\t' read -r inode name; do
+      previous[$name]=$inode
+    done <"$MANIFEST"
+  fi
+
+  for dir in "$BACKGROUNDS"/*/; do
+    [[ ${dir%/} != "$SHARED" ]] || continue
+
+    for name in "${!previous[@]}"; do
+      link="$dir$name"
+      if [[ ${shared[$name]:-} != "${previous[$name]}" && -f $link && ! -L $link &&
+        $(stat -c '%i' "$link") == "${previous[$name]}" ]]; then
+        rm -f "$link"
+      fi
+    done
+
+    for name in "${!shared[@]}"; do
+      link="$dir$name"
+      if [[ ! -e $link && ! -L $link ]]; then
+        # One removed from the shared folder since the listing above is no
+        # failure; the next pass takes back the links made to it.
+        ln -L "$SHARED/$name" "$link" 2>/dev/null || [[ ! -e $SHARED/$name ]] || status=1
+      elif [[ $(stat -c '%i' "$link") == "${shared[$name]}" ]]; then
+        continue
+      elif cmp -s "$SHARED/$name" "$link"; then
+        # A copy made by hand, with the same content: nothing is lost by linking.
+        ln -Lf "$SHARED/$name" "$link" || status=1
+      else
+        echo "Left alone: $link differs from the shared background of that name" >&2
+      fi
+    done
+  done
+
+  for name in "${!shared[@]}"; do
+    printf '%s\t%s\n' "${shared[$name]}" "$name"
+  done >"$MANIFEST.tmp" && mv -f "$MANIFEST.tmp" "$MANIFEST"
+}
+
+# A missing shared folder may be a mistake, and the links in the themes are
+# then the only copies left, so nothing is removed on its account.
+[[ -d $SHARED ]] || exit 0
+
+mkdir -p "${MANIFEST%/*}"
+exec 9>"$MANIFEST.lock"
+flock 9
+
+for pass in 1 2 3 4 5 6 7 8 9 10; do
+  before=$(watched_state)
+  sync_once
+  [[ $(watched_state) == "$before" ]] && break
+done
+
+exit "$status"

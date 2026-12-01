@@ -19,9 +19,11 @@
 #   ./install.sh cpu-stock   turbo on again (sudo)
 #   ./install.sh floor       the CPU never clocks below its base clock, so windows open without lost frames (sudo)
 #   ./install.sh floor-stock let the CPU drop to its idle clock again (sudo)
+#   ./install.sh backgrounds the backgrounds in ~/.config/omarchy/backgrounds/_shared in every theme (no sudo)
+#   ./install.sh backgrounds-stock stop linking them; the ones already linked stay (no sudo)
 #   ./install.sh display     Hyprland monitor rule: 5K at scale 2, 10 bpc, Display P3
 #   ./install.sh 5k          build the patched amdgpu module (sudo, 20-40 min), then display
-#   ./install.sh all         firmware + audio + udev + fans + sleep + gmux + video + power + cpu + floor + 5k
+#   ./install.sh all         firmware + audio + udev + fans + sleep + gmux + video + power + cpu + floor + backgrounds + 5k
 #
 # Every replaced file is backed up next to itself as <name>.bak-<timestamp>.
 # Run it as your desktop user; it calls sudo only where it has to.
@@ -53,12 +55,16 @@ NO_TURBO=/sys/devices/system/cpu/intel_pstate/no_turbo
 FLOOR_TMPFILES=/etc/tmpfiles.d/imacpro-cpu-floor.conf
 MIN_PERF=/sys/devices/system/cpu/intel_pstate/min_perf_pct
 POWER_STATE="${OMARCHY_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/powerprofiles}/ac"
+BG_SHARED="$HOME/.config/omarchy/backgrounds/_shared"
+BG_SYNC="$HOME/.local/bin/shared-backgrounds-sync"
+BG_HOOK="$HOME/.config/omarchy/hooks/theme-set.d/20-shared-backgrounds"
+USER_UNITS="$HOME/.config/systemd/user"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '4,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,26p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # put_file <source> <destination> [sudo]
 put_file() {
@@ -312,6 +318,39 @@ do_floor_stock() {
     say "floor-stock: at idle the CPU drops to $(( $(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq) / 1000 )) MHz again"
 }
 
+# Omarchy reads a user's own backgrounds only from backgrounds/<theme>/, one
+# folder per theme. The sync script hard-links the shared folder into each of
+# them; a path unit runs it when that folder changes, the theme-set hook when
+# a theme is applied.
+do_backgrounds() {
+    command -v omarchy-hook-install >/dev/null || die "backgrounds: omarchy-hook-install is missing; is this Omarchy?"
+    put_file "$CONFIG/home/.local/bin/shared-backgrounds-sync" "$BG_SYNC"
+    chmod 755 "$BG_SYNC"
+    put_file "$CONFIG/home/.config/systemd/user/shared-backgrounds.path" "$USER_UNITS/shared-backgrounds.path"
+    put_file "$CONFIG/home/.config/systemd/user/shared-backgrounds.service" "$USER_UNITS/shared-backgrounds.service"
+    # Omarchy runs every file in theme-set.d but *.sample, so a .bak-<timestamp>
+    # copy there would run as a second hook. Omarchy's installer replaces it.
+    if cmp -s "$CONFIG/home/.config/omarchy/hooks/theme-set.d/${BG_HOOK##*/}" "$BG_HOOK"; then
+        say "unchanged: $BG_HOOK"
+    else
+        omarchy-hook-install theme-set "$CONFIG/home/.config/omarchy/hooks/theme-set.d/${BG_HOOK##*/}" >/dev/null
+        say "installed: $BG_HOOK"
+    fi
+    mkdir -p "$BG_SHARED"
+    systemctl --user daemon-reload
+    systemctl --user enable shared-backgrounds.path
+    systemctl --user restart shared-backgrounds.path
+    systemctl --user start shared-backgrounds.service
+    say "backgrounds: what is in $BG_SHARED is now in every theme, and follows it when it changes"
+}
+
+do_backgrounds_stock() {
+    systemctl --user disable --now shared-backgrounds.path 2>/dev/null || true
+    rm -f "$USER_UNITS/shared-backgrounds.path" "$USER_UNITS/shared-backgrounds.service" "$BG_HOOK" "$BG_SYNC"
+    systemctl --user daemon-reload
+    say "backgrounds-stock: no longer linked; the backgrounds already in the themes stay, and so does $BG_SHARED"
+}
+
 do_display() {
     put_file "$CONFIG/home/.config/hypr/monitors.lua" "$HOME/.config/hypr/monitors.lua"
     say "display: Hyprland reloads monitors.lua by itself"
@@ -358,7 +397,9 @@ for step in "$@"; do
         cpu-stock) do_cpu_stock ;;
         floor) do_floor ;;
         floor-stock) do_floor_stock ;;
-        all) do_firmware; do_audio; do_udev; do_fans; do_sleep; do_gmux; do_video; do_power; do_cpu; do_floor; do_5k ;;
+        backgrounds) do_backgrounds ;;
+        backgrounds-stock) do_backgrounds_stock ;;
+        all) do_firmware; do_audio; do_udev; do_fans; do_sleep; do_gmux; do_video; do_power; do_cpu; do_floor; do_backgrounds; do_5k ;;
         -h|--help) usage ;;
         *) usage; exit 2 ;;
     esac

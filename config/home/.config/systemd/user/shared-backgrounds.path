@@ -1,0 +1,12 @@
+[Unit]
+Description=Link shared backgrounds into every Omarchy theme when they change
+
+[Path]
+# Adding, removing or renaming a background in the shared folder, or a theme
+# arriving in or leaving the user themes.
+PathChanged=%h/.config/omarchy/backgrounds/_shared
+PathChanged=%h/.config/omarchy/themes
+Unit=shared-backgrounds.service
+
+[Install]
+WantedBy=default.target

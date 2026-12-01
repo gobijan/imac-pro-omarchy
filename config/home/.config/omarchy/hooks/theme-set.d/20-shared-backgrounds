@@ -1,0 +1,5 @@
+#!/bin/bash
+# Links ~/.config/omarchy/backgrounds/_shared into every theme's background
+# folder. Here it catches a stock theme that arrived with an Omarchy update;
+# shared-backgrounds.path handles changes to the shared folder itself.
+exec "$HOME/.local/bin/shared-backgrounds-sync"

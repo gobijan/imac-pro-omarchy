@@ -1,0 +1,6 @@
+[Unit]
+Description=Link shared backgrounds into every Omarchy theme
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/shared-backgrounds-sync
