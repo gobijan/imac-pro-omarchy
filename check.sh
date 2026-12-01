@@ -204,5 +204,21 @@ else
     meh "backgrounds in $backgrounds/_shared are not linked into every theme (./install.sh backgrounds)"
 fi
 
+section "Keyboard"
+k3=
+for dev in /sys/class/hidraw/hidraw*; do
+    [[ $(cat "$dev/device/../../manufacturer" 2>/dev/null) == Keychron && $(cat "$dev/device/../bInterfaceNumber" 2>/dev/null) == 00 ]] \
+        && grep -q 'HID_ID=0003:000005AC:0000024F' "$dev/device/uevent" 2>/dev/null && { k3=/dev/${dev##*/}; break; }
+done
+if [[ ! -e /etc/udev/rules.d/70-keychron-k3.rules ]]; then
+    meh "the Keychron K3's lights need sudo to set (./install.sh keyboard)"
+elif [[ -z $k3 ]]; then
+    ok "K3 udev rule installed (keyboard not plugged in)"
+elif [[ -w $k3 ]]; then
+    ok "Keychron K3 on $k3, writable without sudo (keyboard/k3light.py apply)"
+else
+    meh "Keychron K3 on $k3 is not writable; log out and in, or replug it"
+fi
+
 printf '\n%d ok, %d warnings, %d failed\n' "$passed" "$warned" "$failed"
 (( failed == 0 ))

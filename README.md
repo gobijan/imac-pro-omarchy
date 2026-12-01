@@ -29,6 +29,7 @@ so a reinstall takes minutes instead of a day of research.
 | Turbo off | ✅ | The CPU stays at its 3.2 GHz base clock: under full load 68 instead of 86 °C, fans at 1900 instead of 2500 rpm (`./install.sh cpu`), see [docs/power.md](docs/power.md) |
 | Windows open without lost frames | ✅ | A busy core never clocks below the 3.2 GHz base clock. From the 1.2 GHz idle clock Hyprland lost 18 frames in 36 window animations, with the floor none (`./install.sh floor`), see [docs/power.md](docs/power.md) |
 | Own backgrounds in every theme | ✅ | Put them in `~/.config/omarchy/backgrounds/_shared`. They are hard-linked into every Omarchy theme and follow changes to that folder (`./install.sh backgrounds`), see [docs/backgrounds.md](docs/backgrounds.md) |
+| Keyboard lighting | ✅ | Per-key lighting for the Keychron K3 (stock firmware) from `keyboard/layout.toml`; a udev rule makes it writable without sudo (`./install.sh keyboard`), see [docs/keyboard.md](docs/keyboard.md) |
 
 Tested in October 2026 on an iMac Pro with a Radeon Pro Vega 64 and 32 GB RAM,
 running Omarchy with Limine and Hyprland 0.56.2, `linux-t2` 7.2.11 and
@@ -87,15 +88,16 @@ storage, `./backup-firmware.sh backup` writes an archive for a USB stick, and
    ```
 
    Each step also runs on its own: `firmware`, `audio`, `udev`, `fans`, `sleep`,
-   `gmux`, `video`, `power`, `cpu`, `floor`, `backgrounds`, `display`, `5k`. `./install.sh fans-stock` returns to Omarchy's own
+   `gmux`, `video`, `power`, `cpu`, `floor`, `backgrounds`, `keyboard`, `display`, `5k`.
+   `keyboard` is not part of `all`. `./install.sh fans-stock` returns to Omarchy's own
    fan daemon, `./install.sh sleep-stock` removes the Thunderbolt sleep hook,
    `./install.sh gmux-stock` unmasks the gmux GPE,
    `./install.sh video-stock` the YouTube H.264 extension,
    `./install.sh power-stock` lets Omarchy pick `performance` again,
    `./install.sh cpu-stock` turns turbo back on,
    `./install.sh floor-stock` lets the CPU drop to its idle clock again,
-   and `./install.sh backgrounds-stock` stops linking the shared backgrounds
-   into the themes.
+   `./install.sh backgrounds-stock` stops linking the shared backgrounds
+   into the themes, and `./install.sh keyboard-stock` removes the K3's udev rule.
 
 4. Check everything:
 
@@ -130,15 +132,16 @@ cleanly until upstream has ported it, and you keep the stock 4K picture.
 ## Layout
 
 ```text
-install.sh              firmware | audio | udev | fans | sleep | gmux | video | power | cpu | floor | backgrounds | display | 5k | all; backs up every file it replaces
-check.sh                read-only health check (display, audio, video, Wi-Fi, fans, power, sleep, backgrounds)
+install.sh              firmware | audio | udev | fans | sleep | gmux | video | power | cpu | floor | backgrounds | keyboard | display | 5k | all; backs up every file it replaces
+check.sh                read-only health check (display, audio, video, Wi-Fi, fans, power, sleep, backgrounds, keyboard)
 backup-firmware.sh      private-repo / backup / restore for Apple's Broadcom firmware
 measure-speakers.py     sweep through the speakers, recorded with the built-in mics; repeats the bass measurement (needs uv)
 config/home/            files that go to ~ (Hyprland, PipeWire, UCM, systemd user drop-ins, Chromium extension, background sync and its theme-set hook)
-config/etc/             files that go to /etc (udev rule, fan daemon and sleep hook units, fan config, kernel command line, turbo off, clock floor)
+config/etc/             files that go to /etc (udev rules, fan daemon and sleep hook units, fan config, kernel command line, turbo off, clock floor)
 config/usr/local/       the Thunderbolt sleep hook script
 patches/                t2fanrd-quiet.patch: lower idle fan speed for t2fanrd
                         imac5k-patcher-linux-7.2.13.patch: lets the pinned 5K patcher build on Linux 7.2.13 and newer
+keyboard/               k3light.py and layout.toml: per-key lighting for the Keychron K3
 docs/                   the why and the how, one file per topic
 vendor/                 imac5k-universal-linux-patcher, pinned at the reviewed commit
 ```

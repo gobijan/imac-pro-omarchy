@@ -21,6 +21,8 @@
 #   ./install.sh floor-stock let the CPU drop to its idle clock again (sudo)
 #   ./install.sh backgrounds the backgrounds in ~/.config/omarchy/backgrounds/_shared in every theme (no sudo)
 #   ./install.sh backgrounds-stock stop linking them; the ones already linked stay (no sudo)
+#   ./install.sh keyboard    Keychron K3: writable without sudo, then keyboard/layout.toml onto its lights (sudo)
+#   ./install.sh keyboard-stock remove that udev rule; the lights stay as they are (sudo)
 #   ./install.sh display     Hyprland monitor rule: 5K at scale 2, 10 bpc, Display P3
 #   ./install.sh 5k          build the patched amdgpu module (sudo, 20-40 min), then display
 #   ./install.sh all         firmware + audio + udev + fans + sleep + gmux + video + power + cpu + floor + backgrounds + 5k
@@ -59,12 +61,13 @@ BG_SHARED="$HOME/.config/omarchy/backgrounds/_shared"
 BG_SYNC="$HOME/.local/bin/shared-backgrounds-sync"
 BG_HOOK="$HOME/.config/omarchy/hooks/theme-set.d/20-shared-backgrounds"
 USER_UNITS="$HOME/.config/systemd/user"
+K3_RULE=/etc/udev/rules.d/70-keychron-k3.rules
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '4,26p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,28p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # put_file <source> <destination> [sudo]
 put_file() {
@@ -351,6 +354,28 @@ do_backgrounds_stock() {
     say "backgrounds-stock: no longer linked; the backgrounds already in the themes stay, and so does $BG_SHARED"
 }
 
+# The K3's lighting lives in the keyboard itself; the tool only writes it. The
+# udev rule lets the desktop user do that without sudo. Not part of 'all': the
+# keyboard is not always plugged in.
+do_keyboard() {
+    put_file "$CONFIG/etc/udev/rules.d/${K3_RULE##*/}" "$K3_RULE" sudo
+    sudo udevadm control --reload
+    sudo udevadm trigger --action=change --subsystem-match=hidraw
+    sudo udevadm settle
+    if python3 "$REPO/keyboard/k3light.py" apply; then
+        say "keyboard: keyboard/layout.toml is on the K3; after editing it run 'keyboard/k3light.py apply'"
+    else
+        warn "keyboard: rule installed, but the layout did not go out; plug in the K3 (USB) and run 'keyboard/k3light.py apply'"
+    fi
+}
+
+do_keyboard_stock() {
+    [[ -e $K3_RULE ]] && sudo rm -f -- "$K3_RULE"
+    sudo udevadm control --reload
+    sudo udevadm trigger --action=change --subsystem-match=hidraw
+    say "keyboard-stock: the K3 needs sudo again; its lights stay as they are"
+}
+
 do_display() {
     put_file "$CONFIG/home/.config/hypr/monitors.lua" "$HOME/.config/hypr/monitors.lua"
     say "display: Hyprland reloads monitors.lua by itself"
@@ -399,6 +424,8 @@ for step in "$@"; do
         floor-stock) do_floor_stock ;;
         backgrounds) do_backgrounds ;;
         backgrounds-stock) do_backgrounds_stock ;;
+        keyboard) do_keyboard ;;
+        keyboard-stock) do_keyboard_stock ;;
         all) do_firmware; do_audio; do_udev; do_fans; do_sleep; do_gmux; do_video; do_power; do_cpu; do_floor; do_backgrounds; do_5k ;;
         -h|--help) usage ;;
         *) usage; exit 2 ;;

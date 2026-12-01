@@ -1,0 +1,62 @@
+# Lichter-Layout für das Keychron K3  ->  ./k3light.py preview | apply
+# Nach einer Änderung: ./install.sh keyboard (oder keyboard/k3light.py apply)
+#
+# Farben: "#rrggbb" oder ein Name aus [palette], optional mit Helligkeit "NN%".
+# Die Werte gehen direkt an die LEDs: 100% = volle Leistung der LED.
+# Tasten, die in keiner Gruppe stehen, bleiben aus.
+#
+# Idee: weißes Keyboard, die Gliederung kommt aus der Helligkeit.
+# Farbe nur auf zwei Tasten, die etwas bedeuten (Esc = Abbrechen, Enter = Bestätigen).
+
+brightness = 16        # Gesamthelligkeit 0..16, 16 = Maximum
+
+[palette]
+white = "#ffffff"      # wirkt es zu kühl/bläulich: "#ffe6c8" ist ein neutraleres Weiß
+teal  = "#00d2aa"      # Bestätigen
+coral = "#ff3c28"      # Abbrechen
+
+# --- Tippen: volles Weiß -----------------------------------------------------
+
+[groups.letters]
+color = "white"
+keys  = "q w e r t y u i o p a s d f g h j k l z x c v b n m"
+
+[groups.digits]
+color = "white"
+keys  = "1 2 3 4 5 6 7 8 9 0"
+
+[groups.punctuation]           # eine Stufe weicher, damit der Buchstabenblock lesbar bleibt
+color = "white 55%"
+keys  = "grave minus equal lbracket rbracket backslash semicolon quote comma period slash space"
+
+# --- Rahmen: dasselbe Weiß, zurückgenommen -----------------------------------
+
+[groups.modifiers]
+color = "white 30%"
+keys  = "tab caps lshift rshift lctrl lsuper lalt ralt fn rctrl backspace"
+
+[groups.function_row]
+color = "white 30%"
+keys  = "f1 f2 f3 f4 f9 f10 f11 f12"
+
+[groups.function_row_mid]      # F5-F8 dunkler, damit die Viererblöcke lesbar sind
+color = "white 15%"
+keys  = "f5 f6 f7 f8"
+
+[groups.navigation]
+color = "white 15%"
+keys  = "prtsc del light pgup pgdn home end"
+
+# --- Akzente -----------------------------------------------------------------
+
+[groups.arrows]                # volles Weiß, hebt sich vom dunkleren Rahmen ab
+color = "white"
+keys  = "up down left right"
+
+[groups.confirm]
+color = "teal"
+keys  = "enter"
+
+[groups.cancel]
+color = "coral"
+keys  = "esc"

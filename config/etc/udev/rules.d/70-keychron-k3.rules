@@ -1,0 +1,5 @@
+# Keychron K3 (stock firmware, USB 05ac:024f): let the logged-in user write its
+# hidraw nodes, so keyboard/k3light.py can set the lighting without sudo.
+# 05ac:024f is also a real Apple keyboard's ID; the manufacturer string tells
+# them apart.
+KERNEL=="hidraw*", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="024f", ATTRS{manufacturer}=="Keychron", TAG+="uaccess"

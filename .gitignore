@@ -7,3 +7,7 @@
 *.hcd
 brcmfmac*
 brcmbt*
+
+# keyboard/k3light.py appends every transfer here.
+keyboard/k3light.log
+__pycache__/
