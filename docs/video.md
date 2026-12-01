@@ -1,50 +1,25 @@
-# Video
+# Hardware video decode
 
-## The Vega decodes H.264 and HEVC, not VP9 or AV1
+## Vega UVD 7 capabilities
 
-The Radeon Pro Vega's video decoder (UVD 7) is reachable through VA-API with
-Mesa's `radeonsi` driver (`/usr/lib/dri/radeonsi_drv_video.so`). Tested with
-`ffmpeg -hwaccel vaapi` on Mesa 26.2.5: H.264 and HEVC decode in hardware;
-VP9 and AV1 fail with `No support for codec vp9 profile 0` (and `av1`), so
-they always fall back to the CPU.
+VA-API via Mesa `radeonsi` (`/usr/lib/dri/radeonsi_drv_video.so`, tested Mesa 26.2.5):
+- **Hardware:** H.264, HEVC
+- **Software only:** VP9, AV1 (unsupported by UVD 7)
 
-Chromium already uses the hardware decoder without any flags. In Chromium 155,
-an H.264 file played with `VaapiVideoDecoder` (`kIsPlatformVideoDecoder =
-true`) and the renderer at 0 % CPU. The features older guides name,
-`AcceleratedVideoDecodeLinuxGL` and `AcceleratedVideoDecodeLinuxZeroCopyGL`,
-no longer exist in this version.
+Chromium 155 uses `VaapiVideoDecoder` out of the box (no legacy GL decode flags needed).
 
-## YouTube sent AV1, decoded on the CPU
+## YouTube H.264 extension (`./install.sh video`)
 
-YouTube prefers AV1, then VP9, so on this machine its videos ran in software
-(`Dav1dVideoDecoder`, with a dozen `dav1d-worker` threads in the renderer).
-`./install.sh video` installs a small Chromium extension of our own,
-[`youtube-h264`](../config/home/.local/share/imac-pro-omarchy/chromium/youtube-h264/),
-to `~/.local/share/imac-pro-omarchy/chromium/youtube-h264`. On YouTube pages,
-including embedded players, it reports VP8, VP9 and AV1 as unsupported
-(`MediaSource.isTypeSupported`, `canPlayType`, `mediaCapabilities`), so the
-player picks H.264. Measured on 2026-10-26 with an embedded YouTube video
-held at 1920×1080, 60 fps, in a fresh Chromium profile, over 10 s:
+YouTube defaults to AV1/VP9 (CPU decode via `dav1d`). `./install.sh video` installs [`youtube-h264`](../config/home/.local/share/imac-pro-omarchy/chromium/youtube-h264/) to `~/.local/share/imac-pro-omarchy/chromium/youtube-h264` and appends it to `--load-extension` in `~/.config/chromium-flags.conf` (making VP8/VP9/AV1 report unsupported on YouTube + embeds only). Restart Chromium afterwards.
 
-| | Video decoder | `dav1d` threads | GPU decoder (`drm-engine-dec`) | Chromium CPU, all processes |
+1080p60 embedded YouTube test (10 s, fresh Chromium profile, 0 dropped frames):
+
+| Setup | Decoder | `dav1d` threads | GPU decode engine | Chromium CPU |
 |---|---|---|---|---|
-| Without the extension | `Dav1dVideoDecoder` (AV1, software) | 15 | idle | 105 % of one thread |
-| With the extension | `VaapiVideoDecoder` (H.264, hardware) | 0 | busy 82 % of the time | 28 % of one thread |
+| Stock | `Dav1dVideoDecoder` (AV1, SW) | 15 | idle | 105% (1 thread) |
+| Extension | `VaapiVideoDecoder` (H.264, HW) | 0 | 82% busy | 28% (1 thread) |
 
-No frames were dropped in either run.
-
-The cost: YouTube offers H.264 only up to 1080p, without HDR. Other sites keep
-their usual codecs.
-
-Omarchy loads its own extensions with one comma-separated `--load-extension`
-switch in `~/.config/chromium-flags.conf`. A second switch would replace that
-list, so the step appends the path to it, with a backup of the file next to
-it. Restart Chromium afterwards. `./install.sh video-stock` takes it out again.
-
-`omarchy-refresh-chromium` rewrites the flags file from Omarchy's defaults
-and drops the path. `./check.sh` then warns, and `./install.sh video` puts it
-back. It also warns while a Chromium that started before the step is still
-running.
-
-To see the decoder of a playing video, open DevTools → More tools → Media and
-look at `kVideoDecoderName`.
+- **Trade-off:** YouTube H.264 caps at 1080p SDR. Other sites are unaffected.
+- **After `omarchy-refresh-chromium`:** Flags file resets; `./check.sh` warns and `./install.sh video` restores it.
+- **Verify:** DevTools → More tools → Media → `kVideoDecoderName` (`VaapiVideoDecoder`).
+- **Undo:** `./install.sh video-stock`.
