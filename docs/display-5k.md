@@ -19,7 +19,7 @@ The 5120×2880 panel is two 2560×2880 tiles on separate internal DP links (`eDP
 
 ## Install (`./install.sh 5k`)
 
-Needs `base-devel`, `bc`, `pahole`, matching `linux-t2-headers`, ~10 GB free, 20–40 min build time. Changes made:
+Needs `base-devel`, `bc`, `pahole`, matching `linux-t2-headers`, ~10 GB free, ~3 min build time on the 8-core iMac Pro (upstream estimates 20–40 min on older 4-core iMacs). Changes made:
 
 1. Replaces `/usr/lib/modules/$(uname -r)/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst` (backup: `amdgpu.ko.zst.stock-backup`).
 2. Writes `/etc/limine-entry-tool.d/imac5k-stitch.conf` (`amdgpu.tiled_stitch=1`) and runs `limine-mkinitcpio`.

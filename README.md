@@ -59,7 +59,7 @@ Point `./install.sh firmware` (or `all`) at your own repo with `FIRMWARE_REPO=<y
    cd ~/Work/imac-pro-omarchy
    ```
 
-3. Run the installer (20–40 min for the 5K module build), then reboot:
+3. Run the installer (~3 min for the 5K module build on the 8-core Xeon), then reboot:
 
    ```bash
    ./install.sh all   # or FIRMWARE_REPO=<user>/<repo> ./install.sh all
@@ -79,7 +79,7 @@ Point `./install.sh firmware` (or `all`) at your own repo with `FIRMWARE_REPO=<y
 - **Kernel (`linux-t2`) update:** Restores stock `amdgpu` (4K). Reboot into the new kernel, then run `./install.sh 5k`. Supports Linux 7.1.x–7.2.x; 7.3+ refuses cleanly and stays on stock 4K.
 - **`omarchy-refresh-chromium`:** Resets `~/.config/chromium-flags.conf` (drops YouTube H.264). Re-run `./install.sh video`.
 - **`alsa-ucm-conf` update:** Re-run `./install.sh audio` to refresh UCM symlinks.
-- **Everything else** (`fans`, `sleep`, `gmux`, `power`, `cpu`, `floor`, `backgrounds`) survives pacman and Omarchy updates.
+- **Everything else** (`udev`, `fans`, `sleep`, `gmux`, `power`, `cpu`, `floor`, `backgrounds`, `keyboard`) survives pacman and Omarchy updates.
 
 ## Layout
 
